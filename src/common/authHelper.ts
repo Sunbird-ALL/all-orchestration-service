@@ -137,6 +137,24 @@ const tokenStatusCacheTtlMs = (): number => {
 const tokenStatusCacheKey = (userId: number | string, token: string): string =>
     `${userId}:${createHash('sha256').update(token).digest('base64')}`;
 
+// True while a cached "active" answer has not expired; an expired one is removed.
+const isCachedActive = (cacheKey: string): boolean => {
+    const expiresAt = tokenStatusCache.get(cacheKey);
+    if (expiresAt === undefined) return false;
+    if (expiresAt > Date.now()) return true;
+    tokenStatusCache.delete(cacheKey);
+    return false;
+};
+
+const cacheActive = (cacheKey: string, ttl: number): void => {
+    if (tokenStatusCache.size >= TOKEN_STATUS_CACHE_MAX_ENTRIES) {
+        // Drop the oldest entry (Map keeps insertion order).
+        const oldest = tokenStatusCache.keys().next().value;
+        if (oldest !== undefined) tokenStatusCache.delete(oldest);
+    }
+    tokenStatusCache.set(cacheKey, Date.now() + ttl);
+};
+
 // Checks whether `token` is the user's currently active session token, by asking
 // axl-login-service's tokenStatus API directly. Strictly no local fallback: either
 // axl-login-service answers true/false, or this throws AuthServiceUnavailableError.
@@ -144,13 +162,7 @@ export const checkTokenStatus = async (userId: number | string, token: string): 
     const loginServiceUrl = process.env.AXL_LOGIN_SERVICE_URL || '';
     const ttl = tokenStatusCacheTtlMs();
     const cacheKey = ttl > 0 ? tokenStatusCacheKey(userId, token) : '';
-    if (ttl > 0) {
-        const expiresAt = tokenStatusCache.get(cacheKey);
-        if (expiresAt !== undefined) {
-            if (expiresAt > Date.now()) return true;
-            tokenStatusCache.delete(cacheKey);
-        }
-    }
+    if (ttl > 0 && isCachedActive(cacheKey)) return true;
 
     try {
         const statusData: any = await postJson(loginServiceUrl, {
@@ -163,14 +175,7 @@ export const checkTokenStatus = async (userId: number | string, token: string): 
             statusData?.isActive ??
             false;
         const active = Boolean(isActive);
-        if (active && ttl > 0) {
-            if (tokenStatusCache.size >= TOKEN_STATUS_CACHE_MAX_ENTRIES) {
-                // Drop the oldest entry (Map keeps insertion order).
-                const oldest = tokenStatusCache.keys().next().value;
-                if (oldest !== undefined) tokenStatusCache.delete(oldest);
-            }
-            tokenStatusCache.set(cacheKey, Date.now() + ttl);
-        }
+        if (active && ttl > 0) cacheActive(cacheKey, ttl);
         return active;
     } catch (err) {
         logAuthServiceEvent('auth_service_check_failed', {
