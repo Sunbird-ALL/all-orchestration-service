@@ -6,6 +6,22 @@ import { learner_progress } from "../../schema/learnerProgress";
 import { toHttpException } from "../../../common/middleware/api-error.middleware";
 
 
+// Columns a client may change. Anything else in the body (id, createdAt, unknown keys, nested
+// objects) is dropped before it reaches typeorm's repository.update (CVE-2025-60542 hardening).
+const UPDATABLE_FIELDS = ["userId", "sessionId", "subSessionId", "milestoneLevel", "language"] as const;
+function pickUpdatableFields(body: any): Partial<learner_progress> {
+    const out: Record<string, string> = {};
+    if (body && typeof body === "object") {
+        for (const key of UPDATABLE_FIELDS) {
+            const value = body[key];
+            if (typeof value === "string" || typeof value === "number") {
+                out[key] = String(value);
+            }
+        }
+    }
+    return out as Partial<learner_progress>;
+}
+
 class learnerProgressSqlController {
 
     // Add Learner Progress
@@ -103,7 +119,7 @@ class learnerProgressSqlController {
     static async updateLearnerProgressById(request: Request, response: Response, next: NextFunction) {
         try {
             const id: number = parseInt(request.params.id);
-            const newData: Partial<learner_progress> = request.body; // Assuming you provide only the fields that need to be updated
+            const newData: Partial<learner_progress> = pickUpdatableFields(request.body); // only known columns are passed to repository.update
             learnerProgressService.updateLearnerProgressById(id, newData, (err: any, result: any) => {
                 if (err) {
                     return next(new HttpException(400, "Something went wrong", { code: 'SQL_LEARNER_PROGRESS_UPDATE_FAILED' }));
@@ -119,7 +135,7 @@ class learnerProgressSqlController {
     static async updateLearnerProgressBysubsessionId(request: Request, response: Response, next: NextFunction) {
         try {
             const id: string = request.params.id;
-            const newData: Partial<learner_progress> = request.body; // Assuming you provide only the fields that need to be updated
+            const newData: Partial<learner_progress> = pickUpdatableFields(request.body); // only known columns are passed to repository.update
             learnerProgressService.updateLearnerProgressBysubsessionId(id, newData, (err: any, result: any) => {
                 if (err) {
                     return next(new HttpException(400, "Something went wrong", { code: 'SQL_LEARNER_PROGRESS_UPDATE_SUB_FAILED' }));
