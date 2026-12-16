@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import swaggerJsdoc from 'swagger-jsdoc';
 
 const options: swaggerJsdoc.Options = {
