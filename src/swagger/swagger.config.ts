@@ -1,3 +1,4 @@
+import path from 'node:path';
 import swaggerJsdoc from 'swagger-jsdoc';
 
 const options: swaggerJsdoc.Options = {
@@ -34,8 +35,10 @@ const options: swaggerJsdoc.Options = {
             }
         ]
     },
+    // Resolved from this file so it works both with ts-node (src/*.ts) and the compiled build
+    // (dist/src/*.js). student and virtual_id are disabled modules, so their docs are skipped.
     apis: [
-        './src/mongo_module/modules/**/*.swagger.ts'
+        path.join(__dirname, '../mongo_module/modules/!(student|virtual_id)/*.swagger.{ts,js}')
     ]
 };
 

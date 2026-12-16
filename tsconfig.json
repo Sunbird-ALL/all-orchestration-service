@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
-    "target": "es2017",
+    "target": "es2022",
     "module": "commonjs",
+    "outDir": "./dist",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "esModuleInterop": true,
@@ -12,5 +13,22 @@
     ],
     "strict": true,
     "skipLibCheck": true
-  }
+  },
+  "include": [
+    "index.ts",
+    "src/**/*.ts",
+    "types/**/*.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    // Disabled modules (routes commented out in src/mongo_module/modules/index.ts)
+    "src/mongo_module/modules/student",
+    "src/mongo_module/modules/virtual_id",
+    "src/mongo_module/models/student.ts",
+    "src/mongo_module/models/user.ts",
+    "src/mongo_module/validates/student.validate.ts",
+    "src/mongo_module/validates/virtual_id.validate.ts",
+    "src/mongo_module/validates/logoutValidation.ts"
+  ]
 }
